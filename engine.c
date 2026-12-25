@@ -4,13 +4,21 @@
 #include <unistd.h>
 #include <string.h>
 #include <stdint.h>
-
+#include <signal.h>
+#include <stdbool.h>
 #include <arpa/inet.h>
 #include <net/if.h>
 
 #include <linux/bpf.h>
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_endian.h>
+
+
+static volatile sig_atomic_t running = true;
+static void on_signal(int signal){
+	(void) signal;
+	running = false;
+}
 
 /* engineering a firewall comes with some architectural
  * decisions which i'll try to outline here, feel free
@@ -46,9 +54,13 @@ typedef struct {
 	uint32_t mask;
 } ip_network_t;
 
-static int parse_cidr(const char* cidr, ip_network_t *out) {
-	if (!cidr || !out) return (-1);
-	const char* slash = strchr(cidr, '/');
+static int parse_cidr(const char* cidrr, ip_network_t *out) {
+	if (!cidrr || !out) return (-1);
+	char cidr[INET_ADDRSTRLEN + 5];
+	if (strlen(cidrr) >= sizeof(cidr))
+		return -1;
+	strcpy(cidr, cidrr);
+	char* slash = strchr(cidr, '/');
 	if (!slash) return -1;
 	
 	size_t ip_len = slash - cidr;
