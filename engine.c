@@ -154,3 +154,20 @@ static int add_ip_to_blocklist(const char* input){
 	close(blocklist);
 	return 0;
 }
+
+static int rmv_ip_from_blocklist(const char* input){
+	struct lpm_trie_key key = {};
+	if (parse_lpm_trie_key_cidr(input, &key) != 0)
+		return -1;
+	int blocklist = open_blocklist();
+	if (blocklist < 0) return -1;
+	int result = bpf_map_delete_elem(blocklist, &key);
+	if (result != 0) {
+		perror("failed to remove prefix");
+		close(blocklist);
+		return -1;
+	}
+
+	close(blocklist);
+	return 0;
+}
