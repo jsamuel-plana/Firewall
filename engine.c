@@ -13,6 +13,7 @@
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_endian.h>
 
+#define PIN_PATH "sys/fs/bpf/engine_blocklist"
 
 static volatile sig_atomic_t running = true;
 static void on_signal(int signal){
@@ -54,6 +55,10 @@ typedef struct {
 	uint32_t mask;
 } ip_network_t;
 
+/* this is the generic implementation used for a 
+ * firewall ip network where we have to set a 
+ * 32 bit network value and mask
+ */
 static int parse_cidr(const char* cidrr, ip_network_t *out) {
 	if (!cidrr || !out) return (-1);
 	char cidr[INET_ADDRSTRLEN + 5];
@@ -114,5 +119,38 @@ static int parse_lpm_trie_key_cidr(const char* cidr, struct lpm_trie_key* key){
 	const char *mask = prefix == 0 ? 0ul : 0xffffffffu << (32 - prefix);
 	key->prefix_len = (__u32) prefix;
 	key->address = htonl(ip & mask);
+	return 0;
+}
+
+static int open_blocklist(void){
+	int fd = bpf_obj_get(PIN_PATH);
+	if (fd < 0) return -1;
+	return fd;
+}
+
+/* implementation to add an ip to the list of the
+ * blocked ip addresses. we take a string representing
+ * the ip address, parse it and add to the list
+ */
+
+static int add_ip_to_blocklist(const char* input){
+	struct lpm_trie_key key = {};
+	block_value value = 1;
+	if (parse_lpm_trie_key_cidr(input, &key) != 0){
+		fprint(stderr, "invalid cidr prefix: %s \n", input);
+		return -1;
+	}
+
+	int blocklist = open_blocklist();
+	if (blocklist < 0) return -1;
+	int result = bpf_map_update_elem(blocklist, &key, &value, BPF_ANY);
+	if (result != 0){
+		perror("failed to add ip");
+		close(blocklist);
+		return -1;
+	}
+
+	printf("blocked!: %s\n", input);
+	close(blocklist);
 	return 0;
 }
