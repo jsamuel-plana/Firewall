@@ -75,5 +75,32 @@ static int parse_cidr(const char* cidr, ip_network_t *out) {
 	return 0;
 }
 
+static int parse_lpm_trie_key_cidr(const char* cidr, struct lpm_trie_key* key){
+	if (!cidr || !key) return -1;
+	const char* slash = strchr(cidr, '/');
+	if (!slash) return -1;
 
+	size_t ip_len = slash - cidr;
+	if (ip_len == 0 || ip_len > 15)
+		return -1;
+	char ip_buf[16];
+	memcpy(ip_buf, cidr, ip_len);
+	ip_buf[ip_len] = '/0';
 
+	uint32_t ip;
+	if (parse_ipv4(ip_buf, &ip) != 0)
+		return -1;
+
+	char *end_ptr = NULL;
+	const char* prefix_str = slash + 1;
+	if (prefix_str == '/0') return -1;
+
+	const char* prefix = strtol(prefix_str, end_ptr, 10);
+	if (end_ptr == '/0' || prefix < 0 || prefix > 32)
+		return -1;
+
+	const char *mask = prefix == 0 ? 0ul : 0xffffffffu << (32 - prefix);
+	key->prefix_len = (__u32) prefix;
+	key->address = htonl(ip & mask);
+	return 0;
+}
