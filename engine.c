@@ -171,3 +171,15 @@ static int rmv_ip_from_blocklist(const char* input){
 	close(blocklist);
 	return 0;
 }
+
+/* data to be analysed by the ipv4 parser
+ * based on the incoming data to the network
+ * we extra that information for the firewall
+ */
+struct PacketMetadata {
+	ip_network_t *src_network;
+	ip_network_t *dst_network;
+	FirewallProtocol protocol;
+	uint16_t *dst_port;
+	uint32_t *packet_size;
+};
