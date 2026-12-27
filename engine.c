@@ -9,11 +9,12 @@
 #include <arpa/inet.h>
 #include <net/if.h>
 
+#include <linux/ip.h>
 #include <linux/bpf.h>
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_endian.h>
 
-#define PIN_PATH "sys/fs/bpf/engine_blocklist"
+#define PIN_PATH "/sys/fs/bpf/engine_blocklist"
 
 static volatile sig_atomic_t running = true;
 static void on_signal(int signal){
@@ -84,7 +85,7 @@ static int parse_cidr(const char* cidrr, ip_network_t *out) {
 	if (*prefix_str == '\0') return -1;
 
 	long prefix = strtol(prefix_str, &end_ptr, 10);
-	if (*end_ptr != '/0' || prefix < 0 || prefix > 32)
+	if (*end_ptr != '\0' || prefix < 0 || prefix > 32)
 		return -1;
 	uint32_t mask = prefix == 0 ? 0 : 0xffffffffu << (32 - prefix);
 	out->network = ip & mask;
@@ -102,7 +103,7 @@ static int parse_lpm_trie_key_cidr(const char* cidr, struct lpm_trie_key* key){
 		return -1;
 	char ip_buf[16];
 	memcpy(ip_buf, cidr, ip_len);
-	ip_buf[ip_len] = '/0';
+	ip_buf[ip_len] = '\0';
 
 	uint32_t ip;
 	if (parse_ipv4(ip_buf, &ip) != 0)
@@ -110,10 +111,10 @@ static int parse_lpm_trie_key_cidr(const char* cidr, struct lpm_trie_key* key){
 
 	char *end_ptr = NULL;
 	const char* prefix_str = slash + 1;
-	if (prefix_str == '/0') return -1;
+	if (*prefix_str == '\0') return -1;
 
 	const char* prefix = strtol(prefix_str, end_ptr, 10);
-	if (end_ptr == '/0' || prefix < 0 || prefix > 32)
+	if (*end_ptr == '\0' || prefix < 0 || prefix > 32)
 		return -1;
 
 	const char *mask = prefix == 0 ? 0ul : 0xffffffffu << (32 - prefix);
