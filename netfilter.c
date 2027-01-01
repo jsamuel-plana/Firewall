@@ -17,6 +17,14 @@ static unsigned int net_filter_hook_func(void *priv, struct sk_buff *skb,
 				&iph->saddr, &iph->daddr);
 		return NF_DROP;
 	}
+
+	if (!pskb_may_pull(skb, ip_length + sizeof(struct tcphdr)))
+		return NF_ACCEPT;
+
+	__u32 ip_length = iph->ihl * 4;
+	struct tcphdr* tcp = (struct tcphdr *)((__u8 *)iph + ip_length);
+	if (ntohs(tcp->dest) == 9999)
+		return NF_DROP;
 	return NF_ACCEPT;
 }
 
